@@ -1,0 +1,228 @@
+# Traefik Dynamic Configuration
+# Routes, middleware, and service definitions
+
+http:
+  # ==========================================
+  # Routers - Route incoming requests to services
+  # ==========================================
+  routers:
+    # Auth Service
+    auth-router:
+      rule: "PathPrefix(`/api/auth`)"
+      service: auth-service
+      entryPoints:
+        - websecure
+      middlewares:
+        - rate-limit
+        - cors-headers
+        - security-headers
+
+    # Tenant Service
+    tenant-router:
+      rule: "PathPrefix(`/api/tenants`)"
+      service: tenant-service
+      entryPoints:
+        - websecure
+      middlewares:
+        - rate-limit
+        - cors-headers
+        - security-headers
+
+    # Catalog Service
+    catalog-router:
+      rule: "PathPrefix(`/api/catalog`)"
+      service: catalog-service
+      entryPoints:
+        - websecure
+      middlewares:
+        - rate-limit
+        - cors-headers
+        - security-headers
+
+    # Theme Service
+    theme-router:
+      rule: "PathPrefix(`/api/themes`)"
+      service: theme-service
+      entryPoints:
+        - websecure
+      middlewares:
+        - rate-limit
+        - cors-headers
+        - security-headers
+
+    # Payment Service
+    payment-router:
+      rule: "PathPrefix(`/api/payments`)"
+      service: payment-service
+      entryPoints:
+        - websecure
+      middlewares:
+        - rate-limit
+        - cors-headers
+        - security-headers
+
+    # Payment Webhooks (no rate limit)
+    payment-webhook-router:
+      rule: "PathPrefix(`/api/payments/webhooks`)"
+      service: payment-service
+      entryPoints:
+        - websecure
+      middlewares:
+        - cors-headers
+      priority: 100  # Higher priority than payment-router
+
+    # Notification Service
+    notification-router:
+      rule: "PathPrefix(`/api/notifications`)"
+      service: notification-service
+      entryPoints:
+        - websecure
+      middlewares:
+        - rate-limit
+        - cors-headers
+        - security-headers
+
+    # WebSocket (Notification Service)
+    websocket-router:
+      rule: "PathPrefix(`/ws`)"
+      service: notification-service
+      entryPoints:
+        - websecure
+      middlewares:
+        - cors-headers
+
+    # Mobile Service
+    mobile-router:
+      rule: "PathPrefix(`/api/mobile`)"
+      service: mobile-service
+      entryPoints:
+        - websecure
+      middlewares:
+        - rate-limit
+        - cors-headers
+        - security-headers
+
+    # Custom Domain Router
+    # Routes tenant custom domains to the appropriate service
+    custom-domain-router:
+      rule: "HostRegexp(`{subdomain:[a-z0-9-]+}.platform.com`)"
+      service: tenant-service
+      entryPoints:
+        - websecure
+      middlewares:
+        - cors-headers
+        - security-headers
+      priority: 1  # Lowest priority (catch-all)
+
+  # ==========================================
+  # Services - Backend service definitions
+  # ==========================================
+  services:
+    auth-service:
+      loadBalancer:
+        servers:
+          - url: "http://auth-service:3001"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+
+    tenant-service:
+      loadBalancer:
+        servers:
+          - url: "http://tenant-service:3002"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+
+    catalog-service:
+      loadBalancer:
+        servers:
+          - url: "http://catalog-service:3003"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+
+    theme-service:
+      loadBalancer:
+        servers:
+          - url: "http://theme-service:3004"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+
+    payment-service:
+      loadBalancer:
+        servers:
+          - url: "http://payment-service:3005"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+
+    notification-service:
+      loadBalancer:
+        servers:
+          - url: "http://notification-service:3006"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+
+    mobile-service:
+      loadBalancer:
+        servers:
+          - url: "http://mobile-service:3007"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+
+  # ==========================================
+  # Middleware
+  # ==========================================
+  middlewares:
+    # Rate limiting
+    rate-limit:
+      rateLimit:
+        average: 100
+        burst: 200
+        period: 1m
+
+    # CORS headers
+    cors-headers:
+      headers:
+        accessControlAllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+          - PATCH
+        accessControlAllowHeaders:
+          - Content-Type
+          - Authorization
+          - X-Tenant-ID
+          - X-Service-Secret
+          - X-Request-ID
+        accessControlAllowOriginList:
+          - "*"
+        accessControlMaxAge: 86400
+        addVaryHeader: true
+
+    # Security headers
+    security-headers:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        forceSTSHeader: true
+        contentTypeNosniff: true
+        browserXssFilter: true
+        referrerPolicy: "strict-origin-when-cross-origin"
+        frameDeny: true
+        customResponseHeaders:
+          X-Powered-By: ""

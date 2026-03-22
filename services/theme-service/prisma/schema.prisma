@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Theme {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  description String?
+  version     String   @default("1.0.0")
+  author      String
+  authorUrl   String?  @map("author_url")
+  previewUrl  String?  @map("preview_url")
+  thumbnail   String?
+  screenshots Json     @default("[]")
+  category    String   // restaurant, ecommerce, real_estate, hospital, school, booking, general
+  tags        String[]
+  price       Float    @default(0) // 0 = free
+  currency    String   @default("USD")
+  isFree      Boolean  @default(true) @map("is_free")
+  isActive    Boolean  @default(true) @map("is_active")
+  isFeatured  Boolean  @default(false) @map("is_featured")
+  downloads   Int      @default(0)
+  rating      Float    @default(0)
+  reviewCount Int      @default(0) @map("review_count")
+  
+  // S3/MinIO storage reference
+  assetsPath  String   @map("assets_path") // s3://themes/{slug}/{version}/
+  configSchema Json    @default("{}") @map("config_schema") // JSON Schema for theme customization options
+  defaultConfig Json   @default("{}") @map("default_config")
+  
+  supportedStoreTypes String[] @map("supported_store_types")
+  
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  purchases   ThemePurchase[]
+  installations ThemeInstallation[]
+
+  @@index([category])
+  @@index([isActive, isFeatured])
+  @@map("themes")
+}
+
+model ThemePurchase {
+  id          String   @id @default(uuid())
+  tenantId    String   @map("tenant_id")
+  themeId     String   @map("theme_id")
+  userId      String   @map("user_id")
+  paymentId   String?  @map("payment_id") // Reference to payment-service
+  price       Float
+  currency    String   @default("USD")
+  status      String   @default("completed") // pending, completed, refunded
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  theme Theme @relation(fields: [themeId], references: [id])
+
+  @@unique([tenantId, themeId])
+  @@index([tenantId])
+  @@map("theme_purchases")
+}
+
+model ThemeInstallation {
+  id           String   @id @default(uuid())
+  tenantId     String   @map("tenant_id")
+  themeId      String   @map("theme_id")
+  isActive     Boolean  @default(false) @map("is_active") // Only one active theme per tenant
+  customConfig Json     @default("{}") @map("custom_config") // Tenant's customization
+  customCss    String?  @map("custom_css")
+  customAssets Json     @default("[]") @map("custom_assets") // Uploaded custom assets
+  installedAt  DateTime @default(now()) @map("installed_at")
+  activatedAt  DateTime? @map("activated_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  theme Theme @relation(fields: [themeId], references: [id])
+
+  @@unique([tenantId, themeId])
+  @@index([tenantId])
+  @@index([tenantId, isActive])
+  @@map("theme_installations")
+}
+
+model ThemeAsset {
+  id        String   @id @default(uuid())
+  themeId   String   @map("theme_id")
+  fileName  String   @map("file_name")
+  filePath  String   @map("file_path") // S3 path
+  fileSize  Int      @map("file_size")
+  mimeType  String   @map("mime_type")
+  assetType String   @map("asset_type") // template, stylesheet, script, image, font
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([themeId])
+  @@map("theme_assets")
+}

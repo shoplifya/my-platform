@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model SubscriptionPlan {
+  id              String   @id @default(uuid())
+  name            String
+  slug            String   @unique
+  description     String?
+  price           Float
+  currency        String   @default("USD")
+  interval        String   @default("month") // month, year
+  trialDays       Int      @default(14) @map("trial_days")
+  features        Json     @default("{}") // {maxProducts: 100, maxEmployees: 5, customDomain: true, etc.}
+  limits          Json     @default("{}") // {storage: "5GB", bandwidth: "50GB", apiCalls: 10000}
+  stripePriceId   String?  @map("stripe_price_id")
+  isActive        Boolean  @default(true) @map("is_active")
+  sortOrder       Int      @default(0) @map("sort_order")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@map("subscription_plans")
+}
+
+model Subscription {
+  id                  String    @id @default(uuid())
+  tenantId            String    @map("tenant_id")
+  planId              String    @map("plan_id")
+  userId              String    @map("user_id")
+  status              String    @default("trialing") // trialing, active, past_due, cancelled, expired
+  stripeSubscriptionId String?  @map("stripe_subscription_id")
+  stripeCustomerId    String?   @map("stripe_customer_id")
+  paypalSubscriptionId String?  @map("paypal_subscription_id")
+  currentPeriodStart  DateTime  @map("current_period_start")
+  currentPeriodEnd    DateTime  @map("current_period_end")
+  trialEnd            DateTime? @map("trial_end")
+  cancelledAt         DateTime? @map("cancelled_at")
+  cancelAtPeriodEnd   Boolean   @default(false) @map("cancel_at_period_end")
+  metadata            Json      @default("{}")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  plan     SubscriptionPlan @relation(fields: [planId], references: [id])
+  payments Payment[]
+
+  @@unique([tenantId])
+  @@index([tenantId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id                String   @id @default(uuid())
+  tenantId          String   @map("tenant_id")
+  subscriptionId    String?  @map("subscription_id")
+  userId            String   @map("user_id")
+  amount            Float
+  currency          String   @default("USD")
+  status            String   @default("pending") // pending, completed, failed, refunded
+  paymentMethod     String   @map("payment_method") // stripe, paypal, local
+  paymentType       String   @map("payment_type") // subscription, theme_purchase, one_time
+  stripePaymentId   String?  @map("stripe_payment_id")
+  paypalPaymentId   String?  @map("paypal_payment_id")
+  description       String?
+  metadata          Json     @default("{}")
+  failureReason     String?  @map("failure_reason")
+  refundedAmount    Float?   @map("refunded_amount")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+  invoice      Invoice?
+
+  @@index([tenantId])
+  @@index([status])
+  @@map("payments")
+}
+
+model Invoice {
+  id            String   @id @default(uuid())
+  paymentId     String   @unique @map("payment_id")
+  tenantId      String   @map("tenant_id")
+  invoiceNumber String   @unique @map("invoice_number")
+  amount        Float
+  tax           Float    @default(0)
+  total         Float
+  currency      String   @default("USD")
+  status        String   @default("issued") // issued, paid, void, overdue
+  dueDate       DateTime @map("due_date")
+  paidAt        DateTime? @map("paid_at")
+  lineItems     Json     @default("[]") @map("line_items")
+  billingInfo   Json     @default("{}") @map("billing_info")
+  pdfUrl        String?  @map("pdf_url")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@index([tenantId])
+  @@map("invoices")
+}
+
+model PaymentGatewayConfig {
+  id           String   @id @default(uuid())
+  tenantId     String   @map("tenant_id")
+  gateway      String   // stripe, paypal, local_yemen, etc.
+  isActive     Boolean  @default(false) @map("is_active")
+  config       Json     @default("{}") // Encrypted gateway-specific config
+  credentials  Json     @default("{}") // Encrypted API keys
+  region       String?  // For region-specific gateways
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, gateway])
+  @@index([tenantId])
+  @@map("payment_gateway_configs")
+}

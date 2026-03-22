@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Notification {
+  id          String   @id @default(uuid())
+  tenantId    String   @map("tenant_id")
+  userId      String   @map("user_id")
+  type        String   // order, payment, system, chat, promotion
+  channel     String   // in_app, email, sms, push
+  title       String
+  body        String
+  data        Json     @default("{}")
+  isRead      Boolean  @default(false) @map("is_read")
+  readAt      DateTime? @map("read_at")
+  sentAt      DateTime? @map("sent_at")
+  failedAt    DateTime? @map("failed_at")
+  failReason  String?   @map("fail_reason")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, userId])
+  @@index([tenantId, userId, isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id         String   @id @default(uuid())
+  tenantId   String   @map("tenant_id")
+  userId     String   @map("user_id")
+  channel    String   // email, sms, push, in_app
+  type       String   // order, payment, system, chat, promotion
+  isEnabled  Boolean  @default(true) @map("is_enabled")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, userId, channel, type])
+  @@map("notification_preferences")
+}
+
+model ChatRoom {
+  id          String   @id @default(uuid())
+  tenantId    String   @map("tenant_id")
+  name        String?
+  type        String   @default("direct") // direct, group, support
+  participants Json   @default("[]") // [{userId, joinedAt}]
+  lastMessage String?  @map("last_message")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  messages ChatMessage[]
+
+  @@index([tenantId])
+  @@map("chat_rooms")
+}
+
+model ChatMessage {
+  id          String   @id @default(uuid())
+  roomId      String   @map("room_id")
+  tenantId    String   @map("tenant_id")
+  senderId    String   @map("sender_id")
+  content     String
+  type        String   @default("text") // text, image, file, system
+  attachments Json     @default("[]")
+  isEdited    Boolean  @default(false) @map("is_edited")
+  isDeleted   Boolean  @default(false) @map("is_deleted")
+  readBy      Json     @default("[]") @map("read_by") // [{userId, readAt}]
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  room ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@index([tenantId])
+  @@index([createdAt])
+  @@map("chat_messages")
+}
+
+model PushSubscription {
+  id          String   @id @default(uuid())
+  tenantId    String   @map("tenant_id")
+  userId      String   @map("user_id")
+  platform    String   // web, ios, android
+  token       String
+  deviceInfo  Json     @default("{}") @map("device_info")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, userId, platform])
+  @@index([tenantId, userId])
+  @@map("push_subscriptions")
+}
+
+model EmailTemplate {
+  id         String   @id @default(uuid())
+  tenantId   String?  @map("tenant_id") // null = system template
+  slug       String
+  name       String
+  subject    String
+  htmlBody   String   @map("html_body")
+  textBody   String?  @map("text_body")
+  variables  Json     @default("[]") // [{name, description, required}]
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, slug])
+  @@map("email_templates")
+}

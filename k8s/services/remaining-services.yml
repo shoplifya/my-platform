@@ -1,0 +1,262 @@
+# Theme Service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: theme-service
+  namespace: saas-platform
+  labels:
+    app: theme-service
+    tier: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: theme-service
+  template:
+    metadata:
+      labels:
+        app: theme-service
+        tier: backend
+    spec:
+      containers:
+        - name: theme-service
+          image: saas-platform/theme-service:latest
+          ports:
+            - containerPort: 3004
+          envFrom:
+            - configMapRef:
+                name: platform-config
+            - secretRef:
+                name: platform-secrets
+          env:
+            - name: SERVICE_NAME
+              value: "theme-service"
+            - name: PORT
+              value: "3004"
+            - name: DATABASE_URL
+              value: "postgresql://postgres:$(DATABASE_PASSWORD)@postgres:5432/theme_db"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3004
+            initialDelaySeconds: 10
+            periodSeconds: 5
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: theme-service
+  namespace: saas-platform
+spec:
+  selector:
+    app: theme-service
+  ports:
+    - port: 3004
+      targetPort: 3004
+  type: ClusterIP
+
+---
+# Payment Service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+  namespace: saas-platform
+  labels:
+    app: payment-service
+    tier: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: payment-service
+  template:
+    metadata:
+      labels:
+        app: payment-service
+        tier: backend
+    spec:
+      containers:
+        - name: payment-service
+          image: saas-platform/payment-service:latest
+          ports:
+            - containerPort: 3005
+          envFrom:
+            - configMapRef:
+                name: platform-config
+            - secretRef:
+                name: platform-secrets
+          env:
+            - name: SERVICE_NAME
+              value: "payment-service"
+            - name: PORT
+              value: "3005"
+            - name: DATABASE_URL
+              value: "postgresql://postgres:$(DATABASE_PASSWORD)@postgres:5432/payment_db"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3005
+            initialDelaySeconds: 10
+            periodSeconds: 5
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+  namespace: saas-platform
+spec:
+  selector:
+    app: payment-service
+  ports:
+    - port: 3005
+      targetPort: 3005
+  type: ClusterIP
+
+---
+# Notification Service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: saas-platform
+  labels:
+    app: notification-service
+    tier: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+        tier: backend
+    spec:
+      containers:
+        - name: notification-service
+          image: saas-platform/notification-service:latest
+          ports:
+            - containerPort: 3006
+          envFrom:
+            - configMapRef:
+                name: platform-config
+            - secretRef:
+                name: platform-secrets
+          env:
+            - name: SERVICE_NAME
+              value: "notification-service"
+            - name: PORT
+              value: "3006"
+            - name: DATABASE_URL
+              value: "postgresql://postgres:$(DATABASE_PASSWORD)@postgres:5432/notification_db"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3006
+            initialDelaySeconds: 10
+            periodSeconds: 5
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: saas-platform
+spec:
+  selector:
+    app: notification-service
+  ports:
+    - port: 3006
+      targetPort: 3006
+  type: ClusterIP
+
+---
+# Mobile Service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mobile-service
+  namespace: saas-platform
+  labels:
+    app: mobile-service
+    tier: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mobile-service
+  template:
+    metadata:
+      labels:
+        app: mobile-service
+        tier: backend
+    spec:
+      containers:
+        - name: mobile-service
+          image: saas-platform/mobile-service:latest
+          ports:
+            - containerPort: 3007
+          envFrom:
+            - configMapRef:
+                name: platform-config
+            - secretRef:
+                name: platform-secrets
+          env:
+            - name: SERVICE_NAME
+              value: "mobile-service"
+            - name: PORT
+              value: "3007"
+            - name: DATABASE_URL
+              value: "postgresql://postgres:$(DATABASE_PASSWORD)@postgres:5432/mobile_db"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3007
+            initialDelaySeconds: 10
+            periodSeconds: 5
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mobile-service
+  namespace: saas-platform
+spec:
+  selector:
+    app: mobile-service
+  ports:
+    - port: 3007
+      targetPort: 3007
+  type: ClusterIP

@@ -1,0 +1,48 @@
+# Traefik Static Configuration
+# API Gateway for the SaaS Platform
+
+api:
+  dashboard: true
+  insecure: true  # Disable in production
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+  websecure:
+    address: ":443"
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true
+
+# TLS certificates (use Let's Encrypt in production)
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      email: admin@platform.com
+      storage: /etc/traefik/acme.json
+      httpChallenge:
+        entryPoint: web
+
+# Access logging
+accessLog:
+  filePath: /var/log/traefik/access.log
+  format: json
+  bufferingSize: 100
+
+# Metrics
+metrics:
+  prometheus:
+    addEntryPointsLabels: true
+    addServicesLabels: true
+
+log:
+  level: INFO
+  format: json

@@ -1,0 +1,28 @@
+{
+  "name": "saas-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-tenant SaaS platform for creating and managing stores and mobile applications",
+  "workspaces": [
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "dev:auth": "npm run dev --workspace=services/auth-service",
+    "dev:tenant": "npm run dev --workspace=services/tenant-service",
+    "dev:catalog": "npm run dev --workspace=services/catalog-service",
+    "dev:theme": "npm run dev --workspace=services/theme-service",
+    "dev:payment": "npm run dev --workspace=services/payment-service",
+    "dev:notification": "npm run dev --workspace=services/notification-service",
+    "dev:mobile": "npm run dev --workspace=services/mobile-service",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:build": "docker compose build"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
