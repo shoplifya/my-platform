@@ -1,0 +1,62 @@
+name: saas_platform_app
+description: "Multi-tenant SaaS platform Flutter app"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
+  # State Management
+  flutter_riverpod: ^2.6.1
+  riverpod_annotation: ^2.6.1
+
+  # Navigation
+  go_router: ^14.8.1
+
+  # Networking
+  dio: ^5.7.0
+
+  # Secure Storage
+  flutter_secure_storage: ^9.2.4
+
+  # Firebase (FCM)
+  firebase_core: ^3.12.1
+  firebase_messaging: ^15.2.4
+
+  # Payments
+  flutter_paypal_payment: ^1.0.8
+
+  # UI
+  cached_network_image: ^3.4.1
+  shimmer: ^3.0.0
+  google_fonts: ^6.2.1
+  flutter_svg: ^2.0.17
+  badges: ^3.1.2
+
+  # Utilities
+  intl: ^0.19.0
+  equatable: ^2.0.7
+  json_annotation: ^4.9.0
+  freezed_annotation: ^2.4.4
+  shared_preferences: ^2.3.5
+  logger: ^2.5.0
+  connectivity_plus: ^6.1.4
+  url_launcher: ^6.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  build_runner: ^2.4.14
+  json_serializable: ^6.9.4
+  freezed: ^2.5.8
+  riverpod_generator: ^2.6.3
+
+flutter:
+  uses-material-design: true
