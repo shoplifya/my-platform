@@ -1,0 +1,195 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Dynamic field definitions per store type
+model FieldDefinition {
+  id          String   @id @default(uuid())
+  tenantId    String   @map("tenant_id")
+  storeType   String   @map("store_type")
+  entityType  String   @map("entity_type") // product, category, order
+  fieldName   String   @map("field_name")
+  fieldLabel  String   @map("field_label")
+  fieldType   String   @map("field_type") // text, number, boolean, date, select, multi_select, rich_text, image, file
+  isRequired  Boolean  @default(false) @map("is_required")
+  defaultValue String? @map("default_value")
+  options     Json?    // For select/multi_select: [{value, label}]
+  validation  Json?    // {min, max, pattern, etc.}
+  sortOrder   Int      @default(0) @map("sort_order")
+  isSystem    Boolean  @default(false) @map("is_system") // System fields can't be deleted
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, entityType, fieldName])
+  @@index([tenantId, storeType])
+  @@map("field_definitions")
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  tenantId    String   @map("tenant_id")
+  parentId    String?  @map("parent_id")
+  name        String
+  slug        String
+  description String?
+  image       String?
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products ProductCategory[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Product {
+  id            String   @id @default(uuid())
+  tenantId      String   @map("tenant_id")
+  name          String
+  slug          String
+  description   String?
+  shortDesc     String?  @map("short_desc")
+  sku           String?
+  price         Float    @default(0)
+  comparePrice  Float?   @map("compare_price")
+  costPrice     Float?   @map("cost_price")
+  currency      String   @default("USD")
+  status        String   @default("draft") // draft, active, archived
+  productType   String   @default("physical") @map("product_type") // physical, digital, service, booking
+  images        Json     @default("[]")
+  tags          String[]
+  isActive      Boolean  @default(true) @map("is_active")
+  isFeatured    Boolean  @default(false) @map("is_featured")
+  customFields  Json     @default("{}") @map("custom_fields") // Dynamic fields based on FieldDefinition
+  seoTitle      String?  @map("seo_title")
+  seoDesc       String?  @map("seo_desc")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  categories ProductCategory[]
+  variants   ProductVariant[]
+  inventory  Inventory?
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, productType])
+  @@map("products")
+}
+
+model ProductCategory {
+  id         String   @id @default(uuid())
+  productId  String   @map("product_id")
+  categoryId String   @map("category_id")
+  sortOrder  Int      @default(0) @map("sort_order")
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, categoryId])
+  @@map("product_categories")
+}
+
+model ProductVariant {
+  id           String   @id @default(uuid())
+  productId    String   @map("product_id")
+  tenantId     String   @map("tenant_id")
+  name         String
+  sku          String?
+  price        Float
+  comparePrice Float?   @map("compare_price")
+  options      Json     @default("{}") // {size: "L", color: "Red"}
+  images       Json     @default("[]")
+  stock        Int      @default(0)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([productId])
+  @@map("product_variants")
+}
+
+model Inventory {
+  id          String   @id @default(uuid())
+  productId   String   @unique @map("product_id")
+  tenantId    String   @map("tenant_id")
+  stock       Int      @default(0)
+  reserved    Int      @default(0)
+  lowStockAt  Int      @default(5) @map("low_stock_at")
+  trackStock  Boolean  @default(true) @map("track_stock")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("inventory")
+}
+
+model Order {
+  id            String   @id @default(uuid())
+  tenantId      String   @map("tenant_id")
+  orderNumber   String   @map("order_number")
+  customerId    String?  @map("customer_id")
+  customerEmail String?  @map("customer_email")
+  customerName  String?  @map("customer_name")
+  status        String   @default("pending") // pending, confirmed, processing, shipped, delivered, cancelled, refunded
+  subtotal      Float
+  tax           Float    @default(0)
+  shipping      Float    @default(0)
+  discount      Float    @default(0)
+  total         Float
+  currency      String   @default("USD")
+  paymentStatus String   @default("pending") @map("payment_status") // pending, paid, failed, refunded
+  paymentMethod String?  @map("payment_method")
+  shippingAddress Json?  @map("shipping_address")
+  billingAddress  Json?  @map("billing_address")
+  notes         String?
+  metadata      Json     @default("{}")
+  customFields  Json     @default("{}") @map("custom_fields")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  items OrderItem[]
+
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, customerId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String   @id @default(uuid())
+  orderId     String   @map("order_id")
+  productId   String   @map("product_id")
+  variantId   String?  @map("variant_id")
+  name        String
+  sku         String?
+  price       Float
+  quantity    Int
+  total       Float
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("order_items")
+}

@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id            String       @id @default(uuid())
+  ownerId       String       @map("owner_id")
+  name          String
+  slug          String       @unique
+  description   String?
+  logo          String?
+  storeType     String       @map("store_type") // restaurant, real_estate, ecommerce, hospital, school, booking
+  status        String       @default("active") // active, suspended, cancelled, trial
+  settings      Json         @default("{}")
+  metadata      Json         @default("{}")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  domains         TenantDomain[]
+  storeConfig     StoreConfig?
+  analytics       AnalyticsConfig?
+  subscriptionRef SubscriptionRef?
+
+  @@index([ownerId])
+  @@index([storeType])
+  @@map("tenants")
+}
+
+model TenantDomain {
+  id          String   @id @default(uuid())
+  tenantId    String   @map("tenant_id")
+  domain      String   @unique
+  type        String   @default("subdomain") // subdomain, custom
+  isVerified  Boolean  @default(false) @map("is_verified")
+  sslStatus   String   @default("pending") @map("ssl_status") // pending, active, failed
+  dnsRecords  Json     @default("{}") @map("dns_records")
+  verifiedAt  DateTime? @map("verified_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("tenant_domains")
+}
+
+model StoreConfig {
+  id             String   @id @default(uuid())
+  tenantId       String   @unique @map("tenant_id")
+  currency       String   @default("USD")
+  timezone       String   @default("UTC")
+  language       String   @default("en")
+  country        String   @default("US")
+  taxEnabled     Boolean  @default(false) @map("tax_enabled")
+  taxRate        Float    @default(0) @map("tax_rate")
+  shippingConfig Json     @default("{}") @map("shipping_config")
+  socialLinks    Json     @default("{}") @map("social_links")
+  contactInfo    Json     @default("{}") @map("contact_info")
+  businessHours  Json     @default("{}") @map("business_hours")
+  customConfig   Json     @default("{}") @map("custom_config") // Store-type specific config
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("store_configs")
+}
+
+model AnalyticsConfig {
+  id              String   @id @default(uuid())
+  tenantId        String   @unique @map("tenant_id")
+  facebookPixelId String?  @map("facebook_pixel_id")
+  tiktokPixelId   String?  @map("tiktok_pixel_id")
+  googleAnalyticsId String? @map("google_analytics_id")
+  customScripts   Json     @default("[]") @map("custom_scripts")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("analytics_configs")
+}
+
+model SubscriptionRef {
+  id               String   @id @default(uuid())
+  tenantId         String   @unique @map("tenant_id")
+  subscriptionId   String   @map("subscription_id") // Reference to payment-service
+  plan             String   @default("trial")
+  status           String   @default("active")
+  trialEndsAt      DateTime? @map("trial_ends_at")
+  currentPeriodEnd DateTime? @map("current_period_end")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("subscription_refs")
+}

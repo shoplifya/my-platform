@@ -1,0 +1,85 @@
+# Multi-stage Dockerfile for all microservices
+# Usage: docker build --build-arg SERVICE_NAME=auth-service -f docker/Dockerfile.service .
+
+ARG NODE_VERSION=20-alpine
+
+# ==========================================
+# Stage 1: Dependencies
+# ==========================================
+FROM node:${NODE_VERSION} AS deps
+
+WORKDIR /app
+
+# Copy root workspace config
+COPY package.json ./
+COPY tsconfig.base.json ./
+
+# Copy shared package
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/shared/tsconfig.json ./packages/shared/
+COPY packages/shared/src/ ./packages/shared/src/
+
+# Copy service package
+ARG SERVICE_NAME
+COPY services/${SERVICE_NAME}/package.json ./services/${SERVICE_NAME}/
+COPY services/${SERVICE_NAME}/tsconfig.json ./services/${SERVICE_NAME}/
+
+# Install all dependencies
+RUN npm install --workspace=packages/shared --workspace=services/${SERVICE_NAME}
+
+# ==========================================
+# Stage 2: Build
+# ==========================================
+FROM deps AS build
+
+ARG SERVICE_NAME
+
+# Copy service source code
+COPY services/${SERVICE_NAME}/src/ ./services/${SERVICE_NAME}/src/
+COPY services/${SERVICE_NAME}/prisma/ ./services/${SERVICE_NAME}/prisma/
+
+# Build shared package first
+RUN npm run build --workspace=packages/shared
+
+# Generate Prisma client
+RUN cd services/${SERVICE_NAME} && npx prisma generate
+
+# Build service
+RUN npm run build --workspace=services/${SERVICE_NAME}
+
+# ==========================================
+# Stage 3: Production
+# ==========================================
+FROM node:${NODE_VERSION} AS production
+
+WORKDIR /app
+
+ARG SERVICE_NAME
+ENV NODE_ENV=production
+ENV SERVICE_NAME=${SERVICE_NAME}
+
+# Install only production dependencies
+COPY package.json ./
+COPY packages/shared/package.json ./packages/shared/
+COPY services/${SERVICE_NAME}/package.json ./services/${SERVICE_NAME}/
+
+RUN npm install --workspace=packages/shared --workspace=services/${SERVICE_NAME} --omit=dev
+
+# Copy built files
+COPY --from=build /app/packages/shared/dist/ ./packages/shared/dist/
+COPY --from=build /app/services/${SERVICE_NAME}/dist/ ./services/${SERVICE_NAME}/dist/
+COPY --from=build /app/services/${SERVICE_NAME}/prisma/ ./services/${SERVICE_NAME}/prisma/
+COPY --from=build /app/services/${SERVICE_NAME}/node_modules/.prisma/ ./services/${SERVICE_NAME}/node_modules/.prisma/
+
+# Non-root user for security
+RUN addgroup -g 1001 -S appgroup && \
+    adduser -S appuser -u 1001 -G appgroup
+
+USER appuser
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:3000/health || exit 1
+
+CMD ["node", "services/${SERVICE_NAME}/dist/index.js"]

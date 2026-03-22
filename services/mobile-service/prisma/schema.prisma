@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model MobileApp {
+  id           String   @id @default(uuid())
+  tenantId     String   @map("tenant_id")
+  appName      String   @map("app_name")
+  bundleId     String   @map("bundle_id") // com.tenant.appname
+  platform     String   // ios, android, both
+  version      String   @default("1.0.0")
+  buildNumber  Int      @default(1) @map("build_number")
+  status       String   @default("draft") // draft, building, built, published, failed
+  config       Json     @default("{}") // App configuration
+  branding     Json     @default("{}") // {icon, splashScreen, colors, fonts}
+  features     Json     @default("[]") // Enabled features for this app
+  deepLinks    Json     @default("{}") @map("deep_links")
+  pushConfig   Json     @default("{}") @map("push_config") // FCM/APNs keys
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  builds       AppBuild[]
+  submissions  StoreSubmission[]
+
+  @@unique([tenantId, platform])
+  @@index([tenantId])
+  @@map("mobile_apps")
+}
+
+model AppBuild {
+  id          String   @id @default(uuid())
+  appId       String   @map("app_id")
+  tenantId    String   @map("tenant_id")
+  version     String
+  buildNumber Int      @map("build_number")
+  platform    String   // ios, android
+  status      String   @default("queued") // queued, building, completed, failed
+  buildLog    String?  @map("build_log")
+  artifactUrl String?  @map("artifact_url") // S3 path to built binary
+  config      Json     @default("{}") // Build configuration snapshot
+  startedAt   DateTime? @map("started_at")
+  completedAt DateTime? @map("completed_at")
+  failedAt    DateTime? @map("failed_at")
+  failReason  String?  @map("fail_reason")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  app MobileApp @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([appId])
+  @@map("app_builds")
+}
+
+model StoreSubmission {
+  id           String   @id @default(uuid())
+  appId        String   @map("app_id")
+  tenantId     String   @map("tenant_id")
+  store        String   // app_store, google_play
+  version      String
+  status       String   @default("pending") // pending, submitted, in_review, approved, rejected, published
+  submittedAt  DateTime? @map("submitted_at")
+  reviewNotes  String?  @map("review_notes")
+  rejectionReason String? @map("rejection_reason")
+  storeUrl     String?  @map("store_url")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  app MobileApp @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([appId])
+  @@map("store_submissions")
+}
+
+model AppTemplate {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  description String?
+  storeType   String   @map("store_type") // restaurant, ecommerce, etc.
+  thumbnail   String?
+  config      Json     @default("{}") // Default app configuration
+  features    Json     @default("[]") // Available features
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([storeType])
+  @@map("app_templates")
+}
