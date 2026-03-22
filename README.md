@@ -1,0 +1,1 @@
+# My Platform\n\nMulti-tenant SaaS platform with microservices, DDD, and Event-Driven Architecture.
